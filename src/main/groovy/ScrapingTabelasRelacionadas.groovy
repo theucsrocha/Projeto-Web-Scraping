@@ -1,7 +1,6 @@
 import groovyx.net.http.HttpBuilder
 import java.nio.file.Files
 import java.nio.file.Paths
-import java.nio.file.StandardCopyOption
 
 def crawler = HttpBuilder.configure {
     request.uri = 'https://www.gov.br/ans/pt-br'
@@ -23,7 +22,7 @@ String urlPrestador = crawler.get {
     }
 }
 
-println "🔗 URL encontrada: $urlPrestador"
+println "URL encontrada: $urlPrestador"
 
 
 if (!urlPrestador) {
@@ -46,43 +45,43 @@ String urlPaginaTISS = crawler.get {
         if (servicoSelecionado) {
             return servicoSelecionado.attr('href')
         } else {
-            println "⚠️ Serviço TISS não encontrado na página do prestador."
+            println " Serviço TISS não encontrado na página do prestador."
             return null
         }
     }
 }
 
-println "✅ URL Final do TISS: $urlPaginaTISS"
+println " URL Final do TISS: $urlPaginaTISS"
 
-String urlPadraoTISS = crawler.get{
+String urlTabelaRelacionadas = crawler.get{
     if (urlPaginaTISS.startsWith('http')) {
         request.uri = urlPaginaTISS
     } else {
         request.uri.path = urlPaginaTISS
     }
     response.success {from,html ->
-        def padraoLink = html.select('a:contains(Clique aqui para acessar a versão Março/2026)')
-        if (padraoLink) {
-            return padraoLink.attr('href')
+        def tabelasLink = html.select('a:contains(Clique aqui para acessar as planilhas)')
+        if (tabelasLink) {
+            return tabelasLink.attr('href')
         } else {
-            println "Versão Março/2026 não encontrado na página do prestador."
+            println "Link para encontrar planilhas não foi encontrado"
             return null
         }
     }
 }
-println(urlPadraoTISS)
+println(urlTabelaRelacionadas)
 
-String urlDownloadZip = crawler.get {
-    if (urlPadraoTISS.startsWith('http')) {
-        request.uri = urlPadraoTISS
+String urlDownloadXlsx = crawler.get {
+    if (urlTabelaRelacionadas.startsWith('http')) {
+        request.uri = urlTabelaRelacionadas
     } else {
-        request.uri.path = urlPadraoTISS
+        request.uri.path = urlTabelaRelacionadas
     }
 
     response.success { from, html ->
 
 
-        def linkElement = html.select('a:contains(Componente de Comunicação.)').first()
+        def linkElement = html.select('a:contains(Clique aqui para baixar a tabela de erros no envio para a ANS (.xlsx))').first()
 
         if (linkElement) {
 
@@ -92,30 +91,30 @@ String urlDownloadZip = crawler.get {
     }
 }
 
-println "📦 Link do ZIP encontrado: $urlDownloadZip"
+println "📦 Link do XLSX encontrado: $urlDownloadXlsx"
 
-if (urlDownloadZip) {
+if (urlDownloadXlsx) {
     println "⏳ Baixando arquivo para a pasta Downloads..."
 
     String homeUsuario = System.getProperty("user.home")
-    def pastaDownloads = Paths.get(homeUsuario, "Downloads", "Componente_Comunicacao.zip")
+    def pastaDownloads = Paths.get(homeUsuario, "Downloads", "Tabelaerrosenvioparaanspadraotiss__1_.xlsx")
 
     crawler.get {
 
-        if (urlDownloadZip.startsWith('http')) {
-            request.uri = urlDownloadZip
+        if (urlDownloadXlsx.startsWith('http')) {
+            request.uri = urlDownloadXlsx
         } else {
-            request.uri.path = urlDownloadZip
+            request.uri.path = urlDownloadXlsx
         }
 
-        //AVISO: Estamos baixando um arquivo binário (ZIP)
+        //AVISO: Estamos baixando um arquivo binário
         request.contentType = 'application/octet-stream'
 
         response.success { from, bytes ->
             // Salva o arquivo no destino
             Files.write(pastaDownloads, bytes as byte[])
 
-            println "✅ SUCESSO! O arquivo está em: ${pastaDownloads.toAbsolutePath()}"
+            println "SUCESSO! O arquivo está em: ${pastaDownloads.toAbsolutePath()}"
         }
 
         response.failure { from, body ->
